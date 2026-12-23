@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>สัญญาณทอง</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root {
+    --page: #eef1f3;
+    --panel: #ffffff;
+    --ink: #16232e;
+    --ink-2: #5a6976;
+    --rule: #d5dce1;
+    --buy: #1f6fd0;
+    --buy-tint: #e6effa;
+    --sell: #d4500f;
+    --sell-tint: #fbebe2;
+    --wait-tint: #e7ebee;
+    --ema: #008f7a;
+    --good: #007a14;
+    --bad: #c2302f;
+    --bullion: #b08a1e;
+    --display: "Chakra Petch", "Leelawadee UI", "Noto Sans Thai", sans-serif;
+    --body: "Anuphan", "Leelawadee UI", "Noto Sans Thai", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--ink);
+    font: 400 15px/1.6 var(--body); font-variant-numeric: tabular-nums;
+  }
+  h1, h2, p { margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  .shell { max-width: 1320px; margin: 0 auto; padding: 20px 24px 48px; }
+
+  .top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-bar { width: 34px; height: 20px; background: var(--bullion); clip-path: polygon(14% 0, 86% 0, 100% 100%, 0 100%); }
+  .brand h1 { font: 700 1.25rem/1.3 var(--display); }
+  .brand p { color: var(--ink-2); font-size: 0.87rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .seg button { border: 0; background: none; padding: 7px 14px; }
+  .seg button + button { border-left: 1px solid var(--rule); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .plain-btn { border: 1px solid var(--ink); background: var(--panel); border-radius: 8px; padding: 7px 14px; }
+  .plain-btn:disabled { border-color: var(--rule); color: var(--ink-2); cursor: default; }
+  .updated { color: var(--ink-2); font-size: 0.87rem; }
+
+  .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; }
+  .panel h2 { font: 700 1.05rem/1.4 var(--display); }
+  .now { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+
+  /* สัญญาณตอนนี้: ส่วนเดียวของหน้าที่ใช้ตัวอักษรขนาดใหญ่ */
+  .signal { overflow: hidden; }
+  .stamp { padding: 10px 22px 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px;
+           background: var(--wait-tint); border-left: 8px solid var(--ink-2); }
+  .stamp-word { font: 700 clamp(3rem, 6vw, 4.6rem)/1.3 var(--display); }
+  .stamp-sub { font-weight: 500; font-size: 1.05rem; }
+  .signal[data-side="BUY"] .stamp { background: var(--buy-tint); border-left-color: var(--buy); }
+  .signal[data-side="BUY"] .stamp-word { color: var(--buy); }
+  .signal[data-side="SELL"] .stamp { background: var(--sell-tint); border-left-color: var(--sell); }
+  .signal[data-side="SELL"] .stamp-word { color: var(--sell); }
+  .signal-body { padding: 18px 22px; }
+  .signal-body p { max-width: 56ch; }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 20px; margin: 14px 0 0; }
+  .facts div { border-top: 1px solid var(--rule); padding-top: 6px; }
+  .facts dt { color: var(--ink-2); font-size: 0.87rem; }
+  .facts dd { margin: 0; font: 500 1.2rem/1.4 var(--display); }
+  .fine { color: var(--ink-2); font-size: 0.87rem; margin-top: 14px; }
+
+  .trend { padding: 18px 22px; }
+  .trend-summary { margin: 4px 0 12px; max-width: 60ch; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 8px 12px 8px 0; border-top: 1px solid var(--rule); white-space: nowrap; }
+  thead th { border-top: 0; color: var(--ink-2); font-weight: 500; font-size: 0.87rem; }
+  .num { text-align: right; padding-right: 16px; }
+  .dir { font-weight: 600; }
+  .sub { display: block; color: var(--ink-2); font-size: 0.87rem; }
+  .dir-up { color: var(--buy); }
+  .dir-down { color: var(--sell); }
+  .dir-flat { color: var(--ink-2); }
+  tr.current-tf th, tr.current-tf td { background: #f6f8f9; }
+
+  .chart-panel { padding: 18px 22px 12px; margin-bottom: 16px; }
+  .chart-head { display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: baseline; justify-content: space-between; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 0; padding: 0; color: var(--ink-2); font-size: 0.87rem; }
+  .legend i { display: inline-block; margin-right: 5px; font-style: normal; }
+  .key-line { width: 18px; vertical-align: middle; border-top: 2px solid var(--ema); }
+  .readout { color: var(--ink-2); font-size: 0.87rem; min-height: 1.6em; margin: 6px 0 4px; }
+  .readout b { color: var(--ink); font-weight: 500; }
+  #chart { height: 460px; }
+  .pane-label { color: var(--ink-2); font-size: 0.87rem; margin-top: 6px; }
+  #rsi { height: 120px; }
+
+  .rounds { padding: 18px 22px; }
+  .rounds-summary { margin: 4px 0 12px; max-width: 78ch; }
+  .rounds .table-wrap { max-height: 520px; overflow-y: auto; }
+  .rounds thead th { position: sticky; top: 0; background: var(--panel); box-shadow: 0 1px 0 var(--rule); }
+  .rounds tbody tr { cursor: pointer; }
+  .rounds tbody tr:hover td { background: #f6f8f9; }
+  .rounds tbody tr[aria-selected="true"] td { background: var(--wait-tint); }
+  .pos { color: var(--good); }
+  .neg { color: var(--bad); }
+  .tag { display: inline-block; border: 1px solid var(--ink); border-radius: 4px; padding: 0 6px; font-size: 0.8rem; margin-left: 6px; }
+
+  .error { background: var(--sell-tint); border: 1px solid var(--sell); border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; }
+  .toast { position: fixed; right: 16px; bottom: 16px; max-width: min(360px, calc(100vw - 32px)); background: var(--ink); color: #fff;
+           border-radius: 10px; padding: 14px 18px; box-shadow: 0 8px 28px rgba(22, 35, 46, 0.28); z-index: 10; }
+  .toast strong { display: block; font: 700 1.05rem/1.4 var(--display); }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 900px) {
+    .now { grid-template-columns: minmax(0, 1fr); }
+    .shell { padding: 14px 12px 36px; }
+    #chart { height: 360px; }
+  }
+  @media (max-width: 520px) {
+    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="top">
+    <div class="brand">
+      <span class="brand-bar" aria-hidden="true"></span>
+      <div>
+        <h1>สัญญาณทอง XAUUSD</h1>
+        <p id="sourceNote">กำลังโหลดราคา</p>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="กรอบเวลา">
+        <button type="button" data-tf="H1">1 ชั่วโมง</button>
+        <button type="button" data-tf="H4">4 ชั่วโมง</button>
+        <button type="button" data-tf="D1">รายวัน</button>
+      </div>
+      <button type="button" class="plain-btn" id="alertBtn">เปิดแจ้งเตือน</button>
+      <span class="updated" id="updated"></span>
+    </div>
+  </header>
+
+  <div class="error" id="error" role="alert" hidden></div>
+
+  <main id="main">
+    <div class="now">
+      <section class="panel signal" id="signal" aria-live="polite">
+        <div class="stamp">
+          <div class="stamp-word" id="stampWord">...</div>
+          <div class="stamp-sub" id="stampSub">กำลังโหลดราคา</div>
+        </div>
+        <div class="signal-body">
+          <p id="signalText"></p>
+          <dl class="facts" id="facts"></dl>
+          <p class="fine">สัญญาณมาจากกติกาอัตโนมัติ ไม่ใช่คำแนะนำการลงทุน ดูผลย้อนหลังของกติกานี้ได้ที่ตารางรอบการเทรดด้านล่าง</p>
+        </div>
+      </section>
+
+      <section class="panel trend">
+        <h2>แนวโน้ม</h2>
+        <p class="trend-summary" id="trendSummary"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th scope="col">กรอบเวลา</th><th scope="col">แนวโน้ม</th><th scope="col">เป็นมาตั้งแต่</th>
+              <th scope="col" class="num">ราคาเทียบ EMA200</th><th scope="col" class="num">RSI</th>
+            </tr></thead>
+            <tbody id="trendRows"></tbody>
+          </table>
+        </div>
+        <p class="fine" id="trendRule"></p>
+      </section>
+    </div>
+
+    <section class="panel chart-panel">
+      <div class="chart-head">
+        <h2>กราฟราคาและจุดเข้า/ออก</h2>
+        <ul class="legend">
+          <li><i style="color:var(--buy)">▲</i>เข้าซื้อ</li>
+          <li><i style="color:var(--sell)">▼</i>เข้าขาย</li>
+          <li><i style="color:var(--good)">■</i>ออกได้กำไร</li>
+          <li><i style="color:var(--bad)">■</i>ออกขาดทุน</li>
+          <li><i class="key-line" style="border-color:#8fd0c4"></i>EMA20</li>
+          <li><i class="key-line" style="border-color:#3fae9c"></i>EMA50</li>
+          <li><i class="key-line" style="border-color:#00705f;border-top-width:3px"></i>EMA200</li>
+        </ul>
+      </div>
+      <div class="readout" id="readout"></div>
+      <div id="chart"></div>
+      <div class="pane-label">RSI 14 (เส้นประคือระดับ 50 ที่ใช้ตัดสินสัญญาณ)</div>
+      <div id="rsi"></div>
+    </section>
+
+    <section class="panel rounds">
+      <h2>รอบการเทรด</h2>
+      <p class="rounds-summary" id="roundsSummary"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th scope="col">รอบ</th><th scope="col">ฝั่ง</th><th scope="col">จุดเข้า</th>
+            <th scope="col" class="num">Stop loss</th><th scope="col" class="num">Take profit</th>
+            <th scope="col">จุดออก</th><th scope="col">ออกเพราะ</th>
+            <th scope="col" class="num">กำไร/ขาดทุน (USD)</th>
+          </tr></thead>
+          <tbody id="roundRows"></tbody>
+        </table>
+      </div>
+      <p class="fine">กดที่รอบใดก็ได้เพื่อดูจุดเข้า จุดออก stop loss และ take profit ของรอบนั้นบนกราฟ ตารางเรียงจากรอบล่าสุด 1R คือเงินที่ยอมเสียต่อรอบ</p>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const TF_NAME = { H1: '1 ชั่วโมง', H4: '4 ชั่วโมง', D1: 'รายวัน' };
+const THAI_OFFSET = 7 * 3600;
+const C = { ink: '#16232e', ink2: '#5a6976', rule: '#d5dce1', grid: '#eef1f3', buy: '#1f6fd0', sell: '#d4500f',
+            good: '#007a14', bad: '#c2302f', ema: ['#8fd0c4', '#3fae9c', '#00705f'] };
+const $ = id => document.getElementById(id);
+
+let tf = localStorage.getItem('xau-tf') || 'H1';
+let data = null, selected = null, priceLines = [], needFit = true, indexByTime = new Map(), audio = null;
+
+const shift = () => (tf === 'D1' ? 0 : THAI_OFFSET);
+const price = v => v == null ? '-' : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const signed = (v, unit = '') => v == null ? '-' : (v > 0 ? '+' : '') + price(v) + unit;
+const pct = v => v == null ? '-' : (v > 0 ? '+' : '') + (v * 100).toFixed(1) + '%';
+function when(t) {
+  if (t == null) return '-';
+  const iso = new Date((t + shift()) * 1000).toISOString();
+  return tf === 'D1' ? iso.slice(0, 10) : iso.slice(0, 10) + ' ' + iso.slice(11, 16);
+}
+const sideWord = s => (s === 'BUY' ? 'ซื้อ' : 'ขาย');
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+/* ---------- กราฟ ---------- */
+const base = {
+  autoSize: true,
+  layout: { background: { type: 'solid', color: '#ffffff' }, textColor: C.ink2, fontFamily: 'Anuphan, "Leelawadee UI", sans-serif' },
+  grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } },
+  rightPriceScale: { borderColor: C.rule, minimumWidth: 78 },
+  timeScale: { borderColor: C.rule, timeVisible: true, secondsVisible: false },
+  crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+  localization: { locale: 'en-GB' },
+};
+const chart = LightweightCharts.createChart($('chart'), base);
+// แท่งเทียนเป็นขาว/เทา (แท่งขึ้นกลวง แท่งลงทึบ) เพื่อให้สีบนกราฟสื่อเฉพาะการกระทำของกลยุทธ์
+const candle = chart.addCandlestickSeries({ upColor: '#ffffff', downColor: C.ink2, borderUpColor: C.ink2, borderDownColor: C.ink2,
+  wickUpColor: C.ink2, wickDownColor: C.ink2, priceLineColor: C.ink2 });
+const emaSeries = C.ema.map((color, i) => chart.addLineSeries({ color, lineWidth: i === 2 ? 3 : 2,
+  priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }));
+const rsiChart = LightweightCharts.createChart($('rsi'), { ...base, layout: { ...base.layout, attributionLogo: false },
+  timeScale: { ...base.timeScale, visible: false } });
+const rsiSeries = rsiChart.addLineSeries({ color: C.ink, lineWidth: 2, priceLineVisible: false });
+let rsiLevelLine = null;
+
+let syncing = false;
+function link(from, to) {
+  from.timeScale().subscribeVisibleLogicalRangeChange(range => {
+    if (!range || syncing) return;
+    syncing = true; to.timeScale().setVisibleLogicalRange(range); syncing = false;
+  });
+}
+link(chart, rsiChart); link(rsiChart, chart);
+chart.subscribeCrosshairMove(p => showReadout(p.time != null && indexByTime.has(p.time) ? indexByTime.get(p.time) : null));
+
+function showReadout(i) {
+  if (!data) return;
+  const b = data.bars; if (i == null) i = b.t.length - 1;
+  $('readout').innerHTML = `${when(b.t[i])} &nbsp; เปิด <b>${price(b.o[i])}</b> สูง <b>${price(b.h[i])}</b> ต่ำ <b>${price(b.l[i])}</b> ปิด <b>${price(b.c[i])}</b>`
+    + ` &nbsp; EMA20 <b>${price(b.e1[i])}</b> EMA50 <b>${price(b.e2[i])}</b> EMA200 <b>${price(b.e3[i])}</b> &nbsp; RSI <b>${b.rsi[i] ?? '-'}</b>`;
+}
+
+function drawChart() {
+  const b = data.bars, s = shift(), n = b.t.length;
+  indexByTime = new Map(b.t.map((t, i) => [t + s, i]));
+  candle.setData(b.t.map((t, i) => ({ time: t + s, open: b.o[i], high: b.h[i], low: b.l[i], close: b.c[i] })));
+  [b.e1, b.e2, b.e3].forEach((arr, k) =>
+    emaSeries[k].setData(b.t.map((t, i) => ({ time: t + s, value: arr[i] })).filter(p => p.value != null)));
+  rsiSeries.setData(b.t.map((t, i) => (b.rsi[i] == null ? { time: t + s } : { time: t + s, value: b.rsi[i] })));
+  if (rsiLevelLine) rsiSeries.removePriceLine(rsiLevelLine);
+  rsiLevelLine = rsiSeries.createPriceLine({ price: data.params.rsi_level, color: C.ink2, lineWidth: 1,
+    lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: false });
+
+  const markers = [];
+  for (const t of data.trades) {
+    const buy = t.side === 'BUY';
+    markers.push({ time: t.entry_t + s, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown',
+                   color: buy ? C.buy : C.sell, text: sideWord(t.side), size: 1.4 });
+    if (!t.open) markers.push({ time: t.exit_t + s, position: buy ? 'aboveBar' : 'belowBar', shape: 'square',
+                   color: t.pnl > 0 ? C.good : C.bad, text: (t.r > 0 ? '+' : '') + t.r + 'R', size: 0.8 });
+  }
+  markers.sort((a, z) => a.time - z.time);
+  candle.setMarkers(markers);
+
+  if (needFit) {  // ตั้งช่วงที่มองเห็นทั้งสองกราฟ ไม่อย่างนั้นกราฟ RSI จะ fit ข้อมูลทั้งหมดแล้วดึงกราฟหลักตามไป
+    const range = { from: n - 180, to: n + 6 };
+    needFit = false;
+    requestAnimationFrame(() => {  // รอให้กราฟรู้ความกว้างจริงก่อน ไม่อย่างนั้นช่วงที่ตั้งจะถูกละเลย
+      chart.timeScale().setVisibleLogicalRange(range);
+      rsiChart.timeScale().setVisibleLogicalRange(range);
+    });
+  }
+  showReadout(null);
+}
+
+function selectTrade(n, zoom) {
+  priceLines.forEach(l => candle.removePriceLine(l));
+  priceLines = [];
+  selected = n;
+  const t = data.trades.find(x => x.n === n);
+  document.querySelectorAll('#roundRows tr').forEach(tr => tr.setAttribute('aria-selected', String(Number(tr.dataset.n) === n)));
+  if (!t) return;
+  const dashed = LightweightCharts.LineStyle.Dashed;
+  priceLines.push(candle.createPriceLine({ price: t.entry, color: C.ink, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Solid, title: `เข้า${sideWord(t.side)} รอบ ${t.n}` }));
+  priceLines.push(candle.createPriceLine({ price: t.sl, color: C.bad, lineWidth: 1, lineStyle: dashed, title: 'Stop loss' }));
+  priceLines.push(candle.createPriceLine({ price: t.tp, color: C.good, lineWidth: 1, lineStyle: dashed, title: 'Take profit' }));
+  if (zoom) {
+    const s = shift(), last = data.bars.t.length - 1;
+    const i0 = indexByTime.get(t.entry_t + s) ?? last, i1 = t.open ? last : (indexByTime.get(t.exit_t + s) ?? last);
+    const pad = Math.max(30, Math.round((i1 - i0) * 0.6));
+    chart.timeScale().setVisibleLogicalRange({ from: i0 - pad, to: i1 + pad });
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('chart').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
+  }
+}
+
+/* ---------- ส่วนข้อความ ---------- */
+function waitReason() {
+  const t = data.trend, p = data.params, lvl = p.rsi_level, low = 100 - lvl;
+  if (t.trend === 1) return t.rsi < lvl
+    ? `แนวโน้มเป็นขาขึ้น จะเกิดสัญญาณซื้อเมื่อ RSI ตัดขึ้นผ่าน ${lvl} (ตอนนี้ ${t.rsi})`
+    : `แนวโน้มเป็นขาขึ้น แต่ RSI อยู่เหนือ ${lvl} แล้ว (${t.rsi}) ต้องรอราคาย่อจน RSI ต่ำกว่า ${lvl} แล้วตัดกลับขึ้น`;
+  if (t.trend === -1) {
+    if (p.long_only) return 'แนวโน้มเป็นขาลง และกติกาตั้งไว้ให้ซื้ออย่างเดียว จึงไม่เข้าเทรด';
+    return t.rsi > low
+      ? `แนวโน้มเป็นขาลง จะเกิดสัญญาณขายเมื่อ RSI ตัดลงผ่าน ${low} (ตอนนี้ ${t.rsi})`
+      : `แนวโน้มเป็นขาลง แต่ RSI อยู่ใต้ ${low} แล้ว (${t.rsi}) ต้องรอราคาเด้งจน RSI สูงกว่า ${low} แล้วตัดกลับลง`;
+  }
+  return 'แนวโน้มไม่ชัดเจน (EMA กับราคาไม่ชี้ทางเดียวกัน) กติกาจึงไม่เข้าเทรด';
+}
+
+function drawSignal() {
+  const st = data.state, el = $('signal');
+  const fact = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+  let facts = '';
+  if (st.kind === 'new' || st.kind === 'holding') {
+    const t = data.trades.find(x => x.n === st.trade);
+    el.dataset.side = t.side;
+    $('stampWord').textContent = (st.kind === 'new' ? '' : 'ถือ') + sideWord(t.side);
+    $('stampSub').textContent = st.kind === 'new' ? 'สัญญาณใหม่ในแท่งนี้' : `เข้ามาแล้ว ${t.bars} แท่ง ไม่ใช่สัญญาณใหม่`;
+    $('signalText').textContent = st.kind === 'new'
+      ? `กติกาเข้า${sideWord(t.side)}ที่ราคาเปิดของแท่ง ${when(t.entry_t)} (รอบ ${t.n})`
+      : `รอบ ${t.n} เข้า${sideWord(t.side)}เมื่อ ${when(t.entry_t)} และยังไม่ชน stop loss หรือ take profit`;
+    facts = fact('ราคาเข้า', price(t.entry)) + fact('ราคาล่าสุด', price(data.live_price))
+          + fact('Stop loss', price(t.sl)) + fact('Take profit', price(t.tp))
+          + fact('ขนาดไม้', t.lots.toFixed(2) + ' lot') + fact('กำไร/ขาดทุนตอนนี้', signed(t.pnl, ' USD'));
+  } else if (st.kind === 'pending') {
+    el.dataset.side = st.side;
+    $('stampWord').textContent = sideWord(st.side);
+    $('stampSub').textContent = 'เข้าเมื่อเปิดแท่งถัดไป';
+    $('signalText').textContent = `แท่งล่าสุดปิดพร้อมสัญญาณ${sideWord(st.side)} กติกาจะเข้าที่ราคาเปิดของแท่งถัดไป ระดับด้านล่างคิดจากราคาปิดล่าสุด`;
+    facts = fact('ราคาอ้างอิง', price(st.ref)) + fact('ขนาดไม้', st.lots.toFixed(2) + ' lot')
+          + fact('Stop loss', price(st.sl)) + fact('Take profit', price(st.tp));
+  } else {
+    el.dataset.side = '';
+    $('stampWord').textContent = 'รอ';
+    $('stampSub').textContent = 'ยังไม่มีสัญญาณ';
+    $('signalText').textContent = waitReason();
+    const lastTrade = data.trades[data.trades.length - 1];
+    facts = fact('ราคาล่าสุด', price(data.live_price)) + fact('ATR', price(data.trend.atr))
+          + (lastTrade ? fact('รอบล่าสุด', `${sideWord(lastTrade.side)} ${signed(lastTrade.r, 'R')}`) + fact('ปิดเมื่อ', when(lastTrade.exit_t)) : '');
+  }
+  $('facts').innerHTML = facts;
+  document.title = `${$('stampWord').textContent} ${price(data.live_price)} | ทอง ${TF_NAME[tf]}`;
+}
+
+function drawTrend() {
+  const word = { 1: 'ขาขึ้น', '-1': 'ขาลง', 0: 'ไม่ชัดเจน' }, glyph = { 1: '▲', '-1': '▼', 0: '◆' }, cls = { 1: 'dir-up', '-1': 'dir-down', 0: 'dir-flat' };
+  const ok = data.overview.filter(o => !o.error);
+  const kinds = new Set(ok.map(o => o.trend));
+  $('trendSummary').textContent = ok.length < 2 ? 'โหลดข้อมูลบางกรอบเวลาไม่สำเร็จ'
+    : kinds.size === 1 ? `ทั้ง ${ok.length} กรอบเวลาเห็นตรงกัน: ${word[ok[0].trend]}`
+    : 'กรอบเวลาเห็นไม่ตรงกัน: ' + ok.map(o => `${TF_NAME[o.timeframe]} ${word[o.trend]}`).join(', ');
+  $('trendRows').innerHTML = data.overview.map(o => {
+    if (o.error) return `<tr><th scope="row">${TF_NAME[o.timeframe]}</th><td colspan="4">โหลดไม่สำเร็จ: ${esc(o.error)}</td></tr>`;
+    const iso = new Date((o.since_t + (o.timeframe === 'D1' ? 0 : THAI_OFFSET)) * 1000).toISOString();
+    const since = o.timeframe === 'D1' ? iso.slice(0, 10) : iso.slice(5, 10) + ' ' + iso.slice(11, 16);
+    return `<tr class="${o.timeframe === tf ? 'current-tf' : ''}">
+      <th scope="row">${TF_NAME[o.timeframe]}</th>
+      <td class="dir ${cls[o.trend]}">${glyph[o.trend]} ${word[o.trend]}</td>
+      <td>${since}<span class="sub">${o.bars_in_state} แท่ง</span></td>
+      <td class="num">${o.vs_ema_trend_pct > 0 ? 'สูงกว่า' : 'ต่ำกว่า'} ${Math.abs(o.vs_ema_trend_pct).toFixed(2)}%<span class="sub">EMA200 ${o.ema_trend_rising == null ? '-' : o.ema_trend_rising ? 'กำลังขึ้น' : 'กำลังลง'}</span></td>
+      <td class="num">${o.rsi}</td></tr>`;
+  }).join('');
+  const p = data.params;
+  $('trendRule').textContent = `ขาขึ้น = EMA${p.ema_fast} อยู่เหนือ EMA${p.ema_slow} และราคาปิดอยู่เหนือ EMA${p.ema_trend} ขาลงคือกลับด้านกัน นอกนั้นถือว่าไม่ชัดเจน คิดจากแท่งที่ปิดแล้ว เวลาเป็นเวลาไทย`;
+}
+
+function drawRounds() {
+  const m = data.metrics;
+  $('roundsSummary').textContent = `ย้อนหลัง ${m.years} ปี กติกานี้เทรด ${m.trades} รอบ ชนะ ${(m.win_rate * 100).toFixed(1)}% `
+    + `ผลตอบแทนรวม ${pct(m.total_return)} เทียบกับถือทองเฉยๆ ${pct(m.buy_hold_return)} ขาดทุนสะสมสูงสุด ${pct(m.max_drawdown)} `
+    + `(พอร์ตจำลอง ${data.config.equity.toLocaleString('en-US')} USD เสี่ยง ${data.config.risk_pct}% ต่อรอบ)`;
+  $('roundRows').innerHTML = [...data.trades].reverse().map(t => `
+    <tr tabindex="0" data-n="${t.n}" aria-selected="${t.n === selected}">
+      <td>${t.n}${t.open ? '<span class="tag">เปิดอยู่</span>' : ''}</td>
+      <td class="dir ${t.side === 'BUY' ? 'dir-up' : 'dir-down'}">${t.side === 'BUY' ? '▲' : '▼'} ${sideWord(t.side)}</td>
+      <td>${price(t.entry)}<span class="sub">${when(t.entry_t)}</span></td>
+      <td class="num">${price(t.sl)}</td><td class="num">${price(t.tp)}</td>
+      <td>${t.open ? '-' : `${price(t.exit)}<span class="sub">${when(t.exit_t)}</span>`}</td>
+      <td>${esc(t.reason_th)}</td>
+      <td class="num ${t.pnl > 0 ? 'pos' : 'neg'}">${signed(t.pnl)}<span class="sub">${signed(t.r, 'R')}</span></td>
+    </tr>`).join('') || '<tr><td colspan="8">ยังไม่มีรอบเทรดในช่วงข้อมูลนี้</td></tr>';
+}
+
+/* ---------- แจ้งเตือน ---------- */
+function beep() {
+  if (!audio) return;
+  [0, 0.22].forEach(delay => {
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    osc.frequency.value = 880; osc.connect(gain); gain.connect(audio.destination);
+    gain.gain.setValueAtTime(0.15, audio.currentTime + delay);
+    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + delay + 0.18);
+    osc.start(audio.currentTime + delay); osc.stop(audio.currentTime + delay + 0.2);
+  });
+}
+function fire(alert) {
+  $('toast').innerHTML = `<strong>${esc(alert.title)}</strong>${esc(alert.body)}`;
+  $('toast').hidden = false;
+  clearTimeout(fire.timer); fire.timer = setTimeout(() => ($('toast').hidden = true), 20000);
+  beep();
+  if ('Notification' in window && Notification.permission === 'granted') new Notification(alert.title, { body: alert.body });
+}
+function checkAlert() {
+  const key = 'xau-alert-' + tf, before = localStorage.getItem(key);
+  localStorage.setItem(key, data.alert.key);
+  if (before && before !== data.alert.key) fire(data.alert);  // ครั้งแรกที่เปิดหน้าไม่แจ้งย้อนหลัง
+}
+function alertButtonLabel() {
+  const btn = $('alertBtn');
+  if (!('Notification' in window)) { btn.textContent = audio ? 'ทดสอบเสียงแจ้งเตือน' : 'เปิดเสียงแจ้งเตือน'; return; }
+  btn.textContent = Notification.permission === 'granted' && audio ? 'ทดสอบแจ้งเตือน' : 'เปิดแจ้งเตือน';
+}
+$('alertBtn').addEventListener('click', async () => {
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+  const blocked = 'Notification' in window && Notification.permission === 'denied';
+  fire({ title: 'แจ้งเตือนเปิดอยู่', body: blocked
+    ? 'เบราว์เซอร์บล็อกการแจ้งเตือนของระบบไว้ จะแจ้งด้วยเสียงและข้อความในหน้านี้แทน'
+    : 'เมื่อเปิดรอบใหม่หรือปิดรอบ จะแจ้งแบบนี้ ต้องเปิดหน้านี้ค้างไว้' });
+  alertButtonLabel();
+});
+
+/* ---------- โหลดข้อมูล ----------
+   ขอ data/<กรอบเวลา>.json เสมอ: web.py คำนวณสดให้ ส่วนเว็บที่แชร์ (GitHub Pages) เป็นไฟล์ที่สร้างใหม่เป็นรอบ
+   และมี data.static = true */
+const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const STALE_AFTER = 3 * 3600;  // เว็บนิ่งที่ไม่ได้สร้างใหม่นานกว่านี้ถือว่าระบบอัปเดตหยุด
+function thaiClock(sec) {
+  const d = new Date((sec + THAI_OFFSET) * 1000), now = new Date(Date.now() + THAI_OFFSET * 1000);
+  const hm = String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+  const sameDay = d.toISOString().slice(0, 10) === now.toISOString().slice(0, 10);
+  return (sameDay ? '' : d.toISOString().slice(8, 10) + '/' + d.toISOString().slice(5, 7) + ' ') + hm + ' น.';
+}
+async function load() {
+  let wait = 60000;
+  try {
+    const res = await fetch('data/' + tf + '.json', { cache: 'no-cache' });
+    if (!res.ok) {
+      let msg = res.status + ' ' + res.statusText;
+      try { msg = (await res.json()).error || msg; } catch (_) { /* หน้า error ที่ไม่ใช่ JSON */ }
+      throw new Error(msg);
+    }
+    const body = await res.json();
+    if (body.timeframe !== tf) return;  // ผู้ใช้เปลี่ยนกรอบเวลาระหว่างรอ
+    data = body;
+    if (data.static) wait = 5 * 60000;
+    const age = Date.now() / 1000 - data.updated;
+    const stale = data.static && age > STALE_AFTER;
+    $('error').hidden = !stale;
+    if (stale) $('error').textContent = `ข้อมูลนี้ไม่ได้อัปเดตมา ${Math.floor(age / 3600)} ชั่วโมงแล้ว ระบบอัปเดตอัตโนมัติอาจหยุดทำงาน สัญญาณและราคาด้านล่างจึงอาจไม่ตรงกับตลาดตอนนี้`;
+    $('sourceNote').textContent = `ราคา ${data.label} กรอบเวลา ${TF_NAME[tf]}`
+      + (data.source === 'yahoo' ? ' (ใกล้เคียง XAUUSD spot และอาจช้ากว่าตลาดราว 10 นาที)' : '')
+      + (data.static ? ` หน้านี้อัปเดตเองราวทุก ${data.refresh_minutes} นาที` : '');
+    $('updated').textContent = 'ข้อมูล ณ ' + thaiClock(data.updated);
+    drawChart(); drawSignal(); drawTrend(); drawRounds();
+    const open = data.trades.find(t => t.open);
+    if (selected == null && open) selectTrade(open.n, false);
+    else if (selected != null) selectTrade(selected, false);
+    checkAlert();
+  } catch (e) {
+    $('error').hidden = false;
+    $('error').textContent = `โหลดข้อมูลไม่สำเร็จ: ${e.message} ระบบจะลองใหม่เองในอีก 1 นาที`
+      + (LOCAL ? ' ถ้ายังไม่ได้ ให้ตรวจว่า web.py ยังรันอยู่และต่ออินเทอร์เน็ตได้' : ' ถ้ายังไม่ได้ ให้ตรวจการเชื่อมต่ออินเทอร์เน็ต');
+  } finally {
+    clearTimeout(load.timer); load.timer = setTimeout(load, wait);
+  }
+}
+function setTimeframe(next) {
+  tf = next; localStorage.setItem('xau-tf', tf);
+  selected = null; needFit = true;
+  priceLines.forEach(l => candle.removePriceLine(l)); priceLines = [];
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tf === tf)));
+  load();
+}
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => setTimeframe(b.dataset.tf)));
+$('roundRows').addEventListener('click', e => { const tr = e.target.closest('tr[data-n]'); if (tr) selectTrade(Number(tr.dataset.n), true); });
+$('roundRows').addEventListener('keydown', e => {
+  const tr = e.target.closest('tr[data-n]');
+  if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectTrade(Number(tr.dataset.n), true); }
+});
+alertButtonLabel();
+setTimeframe(TF_NAME[tf] ? tf : 'H1');
+</script>
+</body>
+</html>

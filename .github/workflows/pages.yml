@@ -1,0 +1,51 @@
+# สร้างเว็บนิ่งด้วย build_static.py แล้วเผยแพร่ขึ้น GitHub Pages
+# ต้องตั้งครั้งเดียวที่ Settings > Pages > Source = "GitHub Actions"
+name: Update gold dashboard
+
+on:
+  schedule:
+    # นาทีที่ 12 และ 42 ของทุกชั่วโมง (เวลา UTC) GitHub อาจเริ่มช้ากว่ากำหนดได้หลายนาที
+    # ถ้าแก้ความถี่ ให้แก้ REFRESH_MINUTES ใน build_static.py ให้ตรงกัน
+    - cron: '12,42 * * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install packages
+        run: pip install -r requirements.txt
+      - name: Build static site
+        run: python -W ignore build_static.py --out site
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

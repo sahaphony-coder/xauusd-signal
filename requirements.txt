@@ -1,0 +1,5 @@
+pandas>=2.0
+numpy
+matplotlib
+yfinance
+# MetaTrader5   # ติดตั้งเพิ่มเมื่อต้องการใช้ --source mt5
