@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 
 from backtest import BTConfig, compute_metrics, run_backtest
-from data import load_prices
+from data import TIMEFRAMES as RESAMPLE_RULE, load_prices, merge_history, resample
 from live_signal import BAR_LENGTH, send_telegram
 from strategy import Params, add_indicators
 
@@ -41,6 +41,8 @@ class App:
         self.params = Params(long_only=a.long_only)
         self.cfg = BTConfig(initial_equity=a.equity, risk_pct=a.risk, spread=a.spread)
         self._cache: dict[str, tuple[float, dict]] = {}
+        self.history: pd.DataFrame | None = None  # ประวัติแท่งรายชั่วโมงที่ต้องยึดไว้ (build_static.py ตั้งให้)
+        self._hourly: pd.DataFrame | None = None
         self._lock = threading.Lock()  # yfinance ไม่ปลอดภัยเมื่อเรียกพร้อมกันหลายเธรด
 
     def analysis(self, tf: str) -> dict:
@@ -64,9 +66,18 @@ class App:
         data["overview"] = overview
         return data
 
+    def _load(self, tf: str) -> pd.DataFrame:
+        a = self.args
+        if self.history is None or a.source != "yahoo" or tf == "D1":
+            return load_prices(a.source, tf, a.csv, a.symbol)
+        # ดึงรายชั่วโมงครั้งเดียวแล้วใช้ทั้ง H1 และ H4 ทั้งสองกรอบจึงมาจากแท่งชุดเดียวกัน
+        if self._hourly is None:
+            self._hourly = merge_history(self.history, load_prices("yahoo", "H1", symbol=a.symbol))
+        return self._hourly if tf == "H1" else resample(self._hourly, RESAMPLE_RULE[tf])
+
     def _build(self, tf: str) -> dict:
         a, p, cfg = self.args, self.params, self.cfg
-        df = load_prices(a.source, tf, a.csv, a.symbol)
+        df = self._load(tf)
         forming = bool(pd.Timestamp.now(tz="UTC") < df.index[-1] + BAR_LENGTH[tf])
         d = add_indicators(df, p)
         # รันตัวจำลองบนข้อมูลทั้งหมด รวมแท่งที่ยังไม่ปิด: การเข้าไม้ใช้สัญญาณของแท่งที่ปิดแล้วเสมอ

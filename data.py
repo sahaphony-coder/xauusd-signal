@@ -39,6 +39,21 @@ def load_prices(source: str = "yahoo", timeframe: str = "H1", csv_path: str | No
     return df
 
 
+def merge_history(history: pd.DataFrame, fresh: pd.DataFrame, refresh: str = "2D") -> pd.DataFrame:
+    """ต่อราคาที่ดึงใหม่เข้ากับประวัติที่เก็บไว้ โดยไม่แก้แท่งเก่า
+
+    Yahoo ส่งราคารายชั่วโมงย้อนหลังไม่เหมือนกันทุกครั้ง (แท่งหายบ้าง ค่าต่างบ้าง) ถ้าใช้ข้อมูลที่ดึงใหม่ทั้งชุด
+    รอบเทรดย้อนหลังจะเปลี่ยนไปมา จึงยึดแท่งในประวัติไว้ตามเดิม และรับจากข้อมูลใหม่เฉพาะช่วง `refresh`
+    สุดท้ายของประวัติเป็นต้นไป (แท่งที่ตอนเก็บยังไม่ปิด และแท่งที่เกิดขึ้นใหม่)"""
+    cutoff = history.index.max() - pd.Timedelta(refresh)
+    merged = pd.concat([history[COLUMNS], fresh.loc[fresh.index >= cutoff, COLUMNS]])
+    return merged[~merged.index.duplicated(keep="last")].sort_index()
+
+
+def resample(df: pd.DataFrame, rule: str) -> pd.DataFrame:
+    return _resample(df[COLUMNS], rule)
+
+
 def _resample(df: pd.DataFrame, rule: str) -> pd.DataFrame:
     agg = {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}
     return df.resample(rule).agg(agg).dropna(subset=["close"])
